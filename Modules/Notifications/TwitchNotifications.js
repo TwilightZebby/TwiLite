@@ -529,9 +529,10 @@ export async function editTwitchNotification(interaction, cfEnv, twitchId) {
  * @param {import('@twurple/api').HelixStream} twitchStreamData 
  * @param {import('@twurple/api').HelixGame|null} streamCategory 
  * @param {SchemaTwitchGoLiveNotifications} notificationConfig 
+ * @param {String|null} twitchMessageId Message ID from Twitch's Headers
  * @param {*} cfEnv 
  */
-export async function processStreamOnlineEvents(streamUpEventData, twitchStreamData, streamCategory, notificationConfig, cfEnv) {
+export async function processStreamOnlineEvents(streamUpEventData, twitchStreamData, streamCategory, notificationConfig, twitchMessageId, cfEnv) {
     let streamStartDate = Date.parse(streamUpEventData.started_at);
 
     // Construct Discord Components to send notification in
@@ -636,22 +637,33 @@ export async function processStreamOnlineEvents(streamUpEventData, twitchStreamD
         })
     });
 
-    /** @type {import('discord-api-types/v10').APIMessage} */
-    let returnedCreatedMessage = await requestCreateMessage.json();
 
-    // Temp-save to DB so we can edit the sent notif later
-    const QueryToTwitchSentMessages = await cfEnv.DATABASE
-        .prepare("INSERT INTO TwitchSentMessages ('twitch_stream_id', 'discord_channel_id', 'discord_message_id') VALUES (?, ?, ?)")
-        .bind(streamUpEventData.id, notificationConfig.discord_channel_id, returnedCreatedMessage.id)
-        .run();
+    // Only perform the rest of this if the message *was* successfully sent to Discord.
+    if ( requestCreateMessage.status === 200 || requestCreateMessage.status === 204 ) {
+        /** @type {import('discord-api-types/v10').APIMessage} */
+        let returnedCreatedMessage = await requestCreateMessage.json();
+        // Temp-save to DB so we can edit the sent notif later
+        const QueryToTwitchSentMessages = await cfEnv.DATABASE
+            .prepare("INSERT INTO TwitchSentMessages ('twitch_stream_id', 'discord_channel_id', 'discord_message_id') VALUES (?, ?, ?)")
+            .bind(streamUpEventData.id, notificationConfig.discord_channel_id, returnedCreatedMessage.id)
+            .run();
 
 
-    // If posting to an announcement channel AND `GoLiveAutoPublishAnnouncement` config field is `true`, cross-post the message
-    if ( (requestCreateMessage.status === 200) && (notificationConfig.auto_publish_announcement === 1) ) {
-        let requestPublishMessage = await fetch(`https://discord.com/api/v10/channels/${notificationConfig.discord_channel_id}/messages/${returnedCreatedMessage.id}/crosspost`, {
-            method: 'POST',
-            headers: DefaultDiscordRequestHeaders
-        });
+        // If posting to an announcement channel AND `GoLiveAutoPublishAnnouncement` config field is `true`, cross-post the message
+        if ( (requestCreateMessage.status === 200) && (notificationConfig.auto_publish_announcement === 1) ) {
+            let requestPublishMessage = await fetch(`https://discord.com/api/v10/channels/${notificationConfig.discord_channel_id}/messages/${returnedCreatedMessage.id}/crosspost`, {
+                method: 'POST',
+                headers: DefaultDiscordRequestHeaders
+            });
+        }
+    }
+    // Message was failed to be sent to Discord.
+    //   Thus, remove this stream's `twitch_message_id` from the DeDuplication Table, to allow a second attempt at sending the message to Discord.
+    else {
+        let { success } = await cfEnv.DATABASE
+            .prepare("DELETE FROM TwitchDeduplication WHERE message_id == ?")
+            .bind(twitchMessageId)
+            .run();
     }
     
     return;

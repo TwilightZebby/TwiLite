@@ -170,9 +170,18 @@ router.post('/twitch-webhooks', async (request, env) => {
 
         // Now process the Twitch Notifications for the Discord Guilds that are expecting this Streamer's notifications
         for ( const notifConfig of results ) {
+            // Check for if message was already sent in this Discord Guild, and skip over it if so
+            const checkForSentMessage = await env.DATABASE
+                .prepare("SELECT * FROM TwitchSendMessages WHERE twitch_stream_id = ?, discord_channel_id = ?")
+                .bind(streamUpData.id, notifConfig.discord_channel_id)
+                .run();
+            /** @type {Array<import('./Modules/Notifications/TwitchNotifications.js').SchemaTwitchSentMessages>} */
+            const sendMessageResults = checkForSentMessage.results;
+            if ( sendMessageResults.length > 0 ) { continue; }
+
             // Make sure it's actually enabled first as well
             if ( notifConfig.is_notification_enabled === 1 && notifConfig.twitch_channel_id === streamUpData.broadcaster_user_id ) {
-                await processStreamOnlineEvents(streamUpData, fetchedStreamData, fetchedGameData, notifConfig, env)
+                await processStreamOnlineEvents(streamUpData, fetchedStreamData, fetchedGameData, notifConfig, headerMessageId, env)
             }
         }
     }

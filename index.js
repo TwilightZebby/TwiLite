@@ -113,7 +113,7 @@ router.post('/twitch-webhooks', async (request, env) => {
     // Check timestamp. If older than 10 minutes, exit early here
     let receivedTime = (new Date(headerMessageTimestamp)).getTime();
     let timeNow = Date.now();
-
+//console.debug(`Twitch Module - Before 10min check`);
     if ( (timeNow - receivedTime) >= 600000 ) {
         return new Response(null, { status: 204 });
     }
@@ -127,8 +127,9 @@ router.post('/twitch-webhooks', async (request, env) => {
     /** @type {?Array<import('./Modules/Notifications/TwitchNotifications.js').SchemaTwitchDeduplicationData>} */
     const TwitchDedupResults = QueryTwitchDedup.results;
     const TwitchMessageTimestampUnix = new Date(headerMessageTimestamp).getTime();
-
+//console.debug(`Twitch Module - Before dedup check`);
     if ( TwitchDedupResults == null || TwitchDedupResults.length === 0 ) {
+//console.debug(`Twitch Module - Passed dedup, temp-saving`);
         // This event hasn't been sent until now. Thus, temp-save it to prevent event duplication, then continue processing
         const { success } = await env.DATABASE
             .prepare("INSERT INTO TwitchDeduplication ('message_id', 'message_timestamp_iso', 'message_timestamp_unix') VALUES (?, ?, ?)")
@@ -136,6 +137,7 @@ router.post('/twitch-webhooks', async (request, env) => {
             .run();
     }
     else {
+//console.debug(`Twitch Module - Hit dedup`);
         // This HAS been sent already beforehand, so ignore this duplicated request
         return new Response(null, { status: 204 });
     }
@@ -148,7 +150,7 @@ router.post('/twitch-webhooks', async (request, env) => {
     if ( eventBody["subscription"]["type"] === "stream.online" ) {
         // Force-pause for 60 seconds so that we can be EXTRA SURE that Twitch's API does update to reflect there is a stream going on now
         await scheduler.wait(60000);
-
+//console.debug(`Twitch Module - Start of "stream.online" processing`);
         // Grab data needed
         /** @type {import('./Modules/Notifications/TwitchNotifications.js').TwitchStreamUpEventSubData} */
         let streamUpData = eventBody["event"];
@@ -157,7 +159,7 @@ router.post('/twitch-webhooks', async (request, env) => {
         if ( fetchedStreamData == null ) {
             // Since this is being run on a CF Worker, we don't get a lot of time in order to do stuff.
             //   As such, I cannot do a "loop with few minutes pause between each cycle for 5 cycles in order to wait for Twitch's API to cache it" thing here
-            //console.log(`No Twitch Stream Data found for ${streamUpData.broadcaster_user_name}`);
+//console.debug(`No Twitch Stream Data found for ${streamUpData.broadcaster_user_name}`);
             return new Response(null, { status: 204 });
         }
 

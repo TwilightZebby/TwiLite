@@ -534,7 +534,7 @@ export async function editTwitchNotification(interaction, cfEnv, twitchId) {
  */
 export async function processStreamOnlineEvents(streamUpEventData, twitchStreamData, streamCategory, notificationConfig, twitchMessageId, cfEnv) {
     let streamStartDate = Date.parse(streamUpEventData.started_at);
-
+//console.debug(`Twitch Module - start of processStreamOnlineEvents() for Twitch Channel ${streamUpEventData.broadcaster_user_login}`);
     // Construct Discord Components to send notification in
     let pingRolesString = "";
     if ( notificationConfig.ping_role_id != null ) {
@@ -601,7 +601,7 @@ export async function processStreamOnlineEvents(streamUpEventData, twitchStreamD
         ]
     }];
 
-
+//console.debug(`Twitch Module - Before VOD fetching attempt`);
     // Get VOD link, if one exists
     const TwitchApiClient = getTwitchApiClient();
     let fetchVod = await TwitchApiClient.videos.getVideosByUser(streamUpEventData.broadcaster_user_id, {
@@ -611,9 +611,10 @@ export async function processStreamOnlineEvents(streamUpEventData, twitchStreamD
 
     if ( fetchVod?.data?.length === 1 ) {
         let latestVod = fetchVod.data[0];
-
+//console.debug(`Twitch Module - VODs found`);
         // Ensure Vod is for current stream
         if ( latestVod.streamId === streamUpEventData.id ) {
+//console.debug(`Twitch Module - VOD for current stream found`);
             // Add Vod button to components
             notifMessageComponents[0].components[4].components.push({
                 "type": ComponentType.Button,
@@ -625,7 +626,7 @@ export async function processStreamOnlineEvents(streamUpEventData, twitchStreamD
         }
     }
 
-
+//console.debug(`Twitch Module - Before sending to Discord`);
     // Now send into Discord channel
     let requestCreateMessage = await fetch(`https://discord.com/api/v10/channels/${notificationConfig.discord_channel_id}/messages`, {
         method: 'POST',
@@ -642,6 +643,8 @@ export async function processStreamOnlineEvents(streamUpEventData, twitchStreamD
     if ( requestCreateMessage.status === 200 || requestCreateMessage.status === 204 ) {
         /** @type {import('discord-api-types/v10').APIMessage} */
         let returnedCreatedMessage = await requestCreateMessage.json();
+//console.debug(`Twitch Module - Response for sending to Discord: ${requestCreateMessage.status} ${requestCreateMessage.statusText}`);
+//console.debug(JSON.stringify(returnedCreatedMessage));
         // Temp-save to DB so we can edit the sent notif later
         const QueryToTwitchSentMessages = await cfEnv.DATABASE
             .prepare("INSERT INTO TwitchSentMessages ('twitch_stream_id', 'discord_channel_id', 'discord_message_id') VALUES (?, ?, ?)")

@@ -10,3 +10,11 @@ If you want to localise the command/interaction responses:
 
 If you want to localise commands themselves, you can find them in `/Commands/SlashCommands`.
 **Please note:** Only localise descriptions for Commands & Command Options. Do **NOT** localise the Command/Option names, as Discord still is a little funky when handling localised Command/Option names.
+
+## AI-assisted contributions
+
+Use of generative AIs, generative LLMs, or other such AI tools, to create or edit code is strictly forbidden on this repository. Any Pull Requests, Issues, Discussions, etc, made with AI tools will be closed and locked without review.
+
+If you want to contribute translations to help localise this project into other human languages, you may use dedicated translation services, such as DeepL (not generic genAI services like Google Translate), to assist, however you MUST be able to validate the translations are accurate yourself.
+
+Rules for any AI tools, or AI "agents", live in [AGENTS.md](./AGENTS.md).
